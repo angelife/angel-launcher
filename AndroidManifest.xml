@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.angelife.launcher">
+<uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" xmlns:tools="http://schemas.android.com/tools"/>
+<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" xmlns:tools="http://schemas.android.com/tools"/>
+<uses-permission android:name="android.permission.READ_CALENDAR"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<application android:label="Angel Launcher" android:icon="@android:drawable/sym_def_app_icon" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
+<activity android:name=".MainActivity" android:launchMode="singleTask" android:stateNotNeeded="true" android:excludeFromRecents="true" android:exported="true" android:hardwareAccelerated="false">
+<intent-filter>
+<action android:name="android.intent.action.MAIN"/>
+<category android:name="android.intent.category.HOME"/>
+<category android:name="android.intent.category.DEFAULT"/>
+<category android:name="android.intent.category.LAUNCHER"/>
+</intent-filter>
+</activity>
+<service android:name=".NotifService" android:label="Angel 通知预览" android:exported="true"
+android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+<intent-filter>
+<action android:name="android.service.notification.NotificationListenerService"/>
+</intent-filter>
+</service>
+<service android:name=".LockService" android:label="Angel 快捷锁定" android:exported="true"
+android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+<intent-filter>
+<action android:name="android.accessibilityservice.AccessibilityService"/>
+</intent-filter>
+<meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_config"/>
+</service>
+</application>
+</manifest>
