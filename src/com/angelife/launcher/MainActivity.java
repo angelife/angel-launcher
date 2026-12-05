@@ -37,10 +37,16 @@ LinkedHashMap<String,List<String>> folders = new LinkedHashMap<>();
 LinearLayout listBox, idx;
 ScrollView scroll;
 View dimView;
-boolean elder(){ return pref("elder",false); }
+boolean elder(){
+try{
+RestrictionsManager rm=(RestrictionsManager)getSystemService(Context.RESTRICTIONS_SERVICE);
+if(rm!=null){ Bundle r=rm.getApplicationRestrictions(); if(r!=null&&r.containsKey("elder")) return r.getBoolean("elder",false); }
+}catch(Exception e){}
+return prefs!=null&&pref("elder",false);
+}
 void applyChrome(){
 boolean e=elder();
-if(dimView!=null) dimView.setBackgroundColor(e?0xF2000000:0x6608090B);
+if(dimView!=null) dimView.setBackgroundColor(e?0x1A000000:0x6608090B);
 if(listBox!=null) listBox.setPadding(dp(e?28:40),dp(72),dp(e?68:52),dp(48));
 if(idx!=null){ FrameLayout.LayoutParams ip=(FrameLayout.LayoutParams)idx.getLayoutParams(); ip.width=dp(e?56:40); ip.topMargin=dp(e?0:90); idx.setLayoutParams(ip); }
 if(bubble!=null){ bubble.setTextSize(e?36:28);
@@ -67,7 +73,7 @@ Handler handler = new Handler(Looper.getMainLooper());
 SharedPreferences prefs;
 Transliterator trans;
 boolean pref(String k, boolean d){ return prefs.getBoolean(k,d); }
-void setPref(String k, boolean v){ prefs.edit().putBoolean(k,v).apply(); }
+void setPref(String k, boolean v){ prefs.edit().putBoolean(k,v).commit(); }
 int dp(int v){ return (int)(v*getResources().getDisplayMetrics().density); }
 String key(App a){ return a.pkg+"/"+a.cls; }
 void haptic(View v){ if(pref("haptic",true)) v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); }
@@ -76,6 +82,7 @@ protected void onCreate(Bundle b){
 super.onCreate(b);
 prefs = getSharedPreferences("angel", MODE_PRIVATE);
 loadState();
+pendingWidgetId=prefs.getInt("pending_widget_id",-1);
 try{ trans = Transliterator.getInstance("Han-Latin; Latin-ASCII"); }catch(Exception e){ trans=null; }
 applyOrientation();
 widgetMgr=AppWidgetManager.getInstance(this);
@@ -207,7 +214,7 @@ if(sb.length()>0) sb.append("\n");
 sb.append(en.getKey()).append("\t");
 for(int i=0;i<en.getValue().size();i++){ if(i>0) sb.append(","); sb.append(en.getValue().get(i)); }
 }
-prefs.edit().putString("favorites",fav).putString("hidden",hid).putString("folders",sb.toString()).apply();
+prefs.edit().putString("favorites",fav).putString("hidden",hid).putString("folders",sb.toString()).commit();
 }
 void tick(){
 if(clock!=null) clock.setText(new SimpleDateFormat("h:mm", Locale.getDefault()).format(new Date()));
@@ -514,12 +521,14 @@ return out;
 void saveWidgetIds(List<Integer> ids){
 StringBuilder sb=new StringBuilder();
 for(int id:ids){ if(sb.length()>0) sb.append(","); sb.append(id); }
-prefs.edit().putString("widget_ids",sb.toString()).apply();
+prefs.edit().putString("widget_ids",sb.toString()).commit();
 }
 void addWidgets(){
+List<Integer> validIds=new ArrayList<>();
 for(int id:widgetIds()){
 AppWidgetProviderInfo info=widgetMgr.getAppWidgetInfo(id);
-if(info==null) continue;
+if(info==null){ widgetViews.remove(id); continue; }
+validIds.add(id);
 AppWidgetHostView v=widgetViews.get(id);
 if(v==null){ v=widgetHost.createView(this,id,info); v.setAppWidget(id,info); widgetViews.put(id,v); }
 if(v.getParent()!=null) ((ViewGroup)v.getParent()).removeView(v);
@@ -528,6 +537,7 @@ LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(h));
 lp.topMargin=dp(6); lp.bottomMargin=dp(6);
 listBox.addView(v,lp);
 }
+if(validIds.size()!=widgetIds().size()) saveWidgetIds(validIds);
 if(!elder()){
 TextView add=smallLine("＋ 小部件",SECONDARY,13);
 add.setPadding(0,dp(8),0,dp(8));
@@ -544,7 +554,7 @@ new AlertDialog.Builder(this).setTitle("添加小部件").setItems(labels,(d,w)-
 }
 void bindWidget(AppWidgetProviderInfo info){
 int id=widgetHost.allocateAppWidgetId();
-pendingWidgetId=id;
+pendingWidgetId=id; prefs.edit().putInt("pending_widget_id",id).commit();
 if(widgetMgr.bindAppWidgetIdIfAllowed(id,info.provider)) finishWidget(id,info);
 else{
 Intent i=new Intent(AppWidgetManager.ACTION_APPWIDGET_BIND);
@@ -559,7 +569,7 @@ if(info.configure!=null){
 Intent i=new Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE);
 i.setComponent(info.configure);
 i.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);
-pendingWidgetId=id;
+pendingWidgetId=id; prefs.edit().putInt("pending_widget_id",id).commit();
 try{ startActivityForResult(i,1003); return; }catch(Exception e){}
 }
 commitWidget(id);
@@ -570,6 +580,7 @@ saveWidgetIds(ids); render(false);
 }
 protected void onActivityResult(int req,int res,Intent data){
 super.onActivityResult(req,res,data);
+prefs.edit().remove("pending_widget_id").commit();
 int id=pendingWidgetId;
 if(data!=null) id=data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);
 if(req==1002){
@@ -772,7 +783,7 @@ LinearLayout row=new LinearLayout(this);
 row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
 row.setPadding(dp(24),dp(14),dp(28),dp(14));
 TextView ic=new TextView(this);
-ic.setText(icon); ic.setTextColor(0xFFDCE8DC); ic.setTextSize(elder()?24:20); ic.setGravity(Gravity.CENTER);
+ic.setText(icon); ic.setSingleLine(true); ic.setTextColor(0xFFDCE8DC); ic.setTextSize(elder()?24:20); ic.setGravity(Gravity.CENTER);
 row.addView(ic,new LinearLayout.LayoutParams(dp(28),-2));
 LinearLayout texts=new LinearLayout(this);
 texts.setOrientation(LinearLayout.VERTICAL);
@@ -795,9 +806,24 @@ void addToggleRow(LinearLayout parent,String icon,String title,String sub,boolea
 LinearLayout row=settingRowBase(parent,icon,title,sub);
 Switch sw=new Switch(this);
 sw.setChecked(checked); sw.setShowText(false);
-int[][] states={{android.R.attr.state_checked},{}};
-sw.setThumbTintList(new android.content.res.ColorStateList(states,new int[]{0xFF22301F,0xFFD8DCD8}));
-sw.setTrackTintList(new android.content.res.ColorStateList(states,new int[]{0xFFB7D1A8,0xFF4A554A}));
+android.graphics.drawable.StateListDrawable track=new android.graphics.drawable.StateListDrawable();
+android.graphics.drawable.GradientDrawable tOn=new android.graphics.drawable.GradientDrawable();
+tOn.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE); tOn.setCornerRadius(dp(16));
+tOn.setColor(0xFFB7D1A8); tOn.setSize(dp(52),dp(32));
+android.graphics.drawable.GradientDrawable tOff=new android.graphics.drawable.GradientDrawable();
+tOff.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE); tOff.setCornerRadius(dp(16));
+tOff.setColor(0xFF465246); tOff.setSize(dp(52),dp(32));
+track.addState(new int[]{android.R.attr.state_checked},tOn);
+track.addState(new int[]{},tOff);
+sw.setTrackDrawable(track);
+android.graphics.drawable.StateListDrawable thumb=new android.graphics.drawable.StateListDrawable();
+android.graphics.drawable.GradientDrawable thOn=new android.graphics.drawable.GradientDrawable();
+thOn.setShape(android.graphics.drawable.GradientDrawable.OVAL); thOn.setColor(0xFF22301F); thOn.setSize(dp(24),dp(24));
+android.graphics.drawable.GradientDrawable thOff=new android.graphics.drawable.GradientDrawable();
+thOff.setShape(android.graphics.drawable.GradientDrawable.OVAL); thOff.setColor(0xFFD8DCD8); thOff.setSize(dp(24),dp(24));
+thumb.addState(new int[]{android.R.attr.state_checked},thOn);
+thumb.addState(new int[]{},thOff);
+sw.setThumbDrawable(thumb);
 row.addView(sw);
 sw.setOnCheckedChangeListener((v,on)->action.run(sw));
 row.setOnClickListener(v->{ haptic(row); sw.setChecked(!sw.isChecked()); });
@@ -844,7 +870,7 @@ requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR},1); r
 }
 setPref("calendar",sw.isChecked()); render(false);
 });
-addToggleRow(page,"\u2601","\u5929\u6c14\u9884\u62a5","\u70b9\u6309\u5f53\u524d\u5929\u6c14\u53ef\u67e5\u770b\u5b8c\u6574\u9884\u62a5",
+addToggleRow(page,"\u2601\uFE0E","\u5929\u6c14\u9884\u62a5","\u70b9\u6309\u5f53\u524d\u5929\u6c14\u53ef\u67e5\u770b\u5b8c\u6574\u9884\u62a5",
 pref("weather",true),sw->{ setPref("weather",sw.isChecked()); render(false); });
 addToggleRow(page,"\u25c8","\u8d44\u6e90\u9762\u677f","CPU\u3001\u5185\u5b58\u3001\u5b58\u50a8\u4e0e\u7f51\u901f",
 pref("conky",true),sw->{ setPref("conky",sw.isChecked()); render(false); });
@@ -875,10 +901,17 @@ Toast.makeText(this,"\u5df2\u5f00\u542f\uff0c\u53cc\u51fb\u53f3\u4fa7\u5b57\u6bc
 addToggleRow(page,"\u224b","\u89e6\u89c9\u53cd\u9988","\u8ddf\u968f\u7cfb\u7edf",
 pref("haptic",true),sw->setPref("haptic",sw.isChecked()));
 settingSection(page,"\u9ad8\u7ea7");
-addToggleRow(page,"\u25b0","\u663e\u793a\u7535\u91cf\u767e\u5206\u6bd4","\u5728\u65e5\u671f\u65c1\u663e\u793a",
+addToggleRow(page,"%","\u663e\u793a\u7535\u91cf\u767e\u5206\u6bd4","\u5728\u65e5\u671f\u65c1\u663e\u793a",
 pref("battery",true),sw->{ setPref("battery",sw.isChecked()); render(false); });
 addToggleRow(page,"\u27f3","\u5141\u8bb8\u4e3b\u5c4f\u5e55\u65cb\u8f6c","\u65cb\u8f6c\u8bbe\u5907\u65f6",
 pref("rotate",false),sw->{ setPref("rotate",sw.isChecked()); applyOrientation(); });
+addToggleRow(page,"\u21bb","自动更新","家里走 N1 盒子，外面走 GitHub",
+pref("auto_update",true),sw->setPref("auto_update",sw.isChecked()));
+addActionRow(page,"\u2193","检查更新","当前 "+Updater.curName(this)+" · "+prefs.getString("update_status","尚未检查"),
+()->{ dismissSettings(); Updater.check(this,true); });
+settingSection(page,"关于");
+addActionRow(page,"\u2709","Angel Launcher "+Updater.curName(this),"设计者 Thomas，开发 Muse · angelife.t@gmail.com",
+()->{ try{ startActivity(new Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:angelife.t@gmail.com"))); }catch(Exception e){ Toast.makeText(this,"angelife.t@gmail.com",Toast.LENGTH_LONG).show(); } });
 settingsDialog=new Dialog(this);
 settingsDialog.setContentView(sv);
 Window w=settingsDialog.getWindow();
@@ -985,6 +1018,7 @@ protected void onStop(){ super.onStop(); try{ widgetHost.stopListening(); }catch
 protected void onNewIntent(Intent i){
 super.onNewIntent(i);
 modeLetter=null; searchOpen=false; query="";
+dismissSettings();
 if(!apps.isEmpty()) render(true);
 }
 protected void onPause(){
@@ -995,19 +1029,30 @@ handler.removeCallbacks(conkyTick);
 protected void onResume(){
 super.onResume();
 resumed=true;
+if(pref("notif",true) && notifEnabled() && !NotifService.connected){
+try{ NotifService.requestRebind(new ComponentName(this,NotifService.class)); }catch(Exception e){}
+}
 handler.removeCallbacks(conkyTick);
 if(conkyView!=null) handler.postDelayed(conkyTick,2000);
+Updater.check(this,false);
 if(!apps.isEmpty() && System.currentTimeMillis()-lastLoad>60000){
 handler.post(()->{ loadApps(); lastLoad=System.currentTimeMillis(); render(false); });
 }else if(!apps.isEmpty()) render(false);
 }
 public void onRequestPermissionsResult(int code,String[] perms,int[] res){
 super.onRequestPermissionsResult(code,perms,res);
-if(code==1 && res.length>0 && res[0]==PackageManager.PERMISSION_GRANTED) setPref("calendar",true);
+if(code==1) setPref("calendar", res.length>0 && res[0]==PackageManager.PERMISSION_GRANTED);
 render(false);
 }
+public void onConfigurationChanged(android.content.res.Configuration c){
+super.onConfigurationChanged(c);
+if(!apps.isEmpty()) render(false);
+}
 public void onBackPressed(){
-if(searchOpen){ searchOpen=false; query=""; render(true); }
+if(settingsDialog!=null && settingsDialog.isShowing()){ dismissSettings(); }
+else if(searchOpen && !query.isEmpty()){ query=""; render(false); }
+else if(searchOpen){ searchOpen=false; query=""; render(true); }
 else if(modeLetter!=null){ modeLetter=null; render(true); }
+// home: swallow back, launcher must not exit
 }
 }

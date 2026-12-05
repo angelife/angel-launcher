@@ -1,6 +1,6 @@
 # Angel Launcher
 
-A minimalist, low-memory Android launcher written in plain Java with no third-party dependencies. APK is about 41 KB.
+A minimalist, low-memory Android launcher written in plain Java with no third-party dependencies. APK is about 49 KB.
 
 ## Features
 
@@ -11,6 +11,7 @@ A minimalist, low-memory Android launcher written in plain Java with no third-pa
 - Hide apps, folders with popup, usage-based suggestions and sorting
 - Elder mode: large text, high contrast, tall rows to prevent mis-taps, optional favorites-only home
 - Conky-style transparent resource panel: CPU frequency, memory, storage, battery, network rate
+- Auto-update: dual-source (local N1 box first, GitHub Releases fallback), SHA-256 + signature verified
 
 ## Build
 
@@ -24,3 +25,7 @@ export ANDROID_SDK=/path/to/android-sdk
 ## License
 
 MIT
+
+## 作者
+
+设计者 Thomas，开发 Muse · angelife.t@gmail.com
